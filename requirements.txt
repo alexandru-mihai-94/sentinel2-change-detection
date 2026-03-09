@@ -1,0 +1,6 @@
+numpy
+rasterio
+scipy
+shapely
+fiona
+matplotlib
