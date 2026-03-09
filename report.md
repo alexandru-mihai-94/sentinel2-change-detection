@@ -18,7 +18,7 @@ Three change detection methods were selected from the six implemented, each chos
 
 ### Thresholding note
 
-The binary change masks used for vectorisation were produced using a threshold of **2x the Otsu value** derived from each method's normalised change intensity map. This aggressive threshold was chosen deliberately to suppress noise and retain only the strongest change signals, at the cost of excluding subtler transitions. The polygon counts, total areas, and confidence scores reported below therefore represent a conservative subset of all detectable change — lowering the threshold multiplier would recover more detections but also increase false positives. The threshold used for each method is encoded in the output filenames (e.g. `change_MAD_binary_otsu0.4521.tif`) to allow direct comparison between runs at different sensitivity levels.
+The binary change masks used for vectorisation were produced using **Otsu's method** applied to each method's normalised [0,1] change intensity map. Otsu's method automatically selects the threshold that maximises inter-class variance between changed and unchanged pixels — no manual tuning is required. The resulting thresholds range from 0.32 (Green-Red Index) to 0.36 (PCA), reflecting the distribution of change intensity in each map. The threshold used for each method is encoded in the output filenames (e.g. `change_MAD_binary_otsu0.3418.tif`) to allow direct comparison between runs at different sensitivity levels. The pipeline also supports user-specified fixed thresholds via the `METHOD_THRESHOLDS` dictionary in `step2_change_detection.py`.
 
 ### Summary statistics
 
@@ -28,11 +28,11 @@ The binary change masks used for vectorisation were produced using a threshold o
 | MAD | structural | 295 | 18.0 | 0.495 | 0.166 |
 | Green-Red Index | vegetation | 1,320 | 58.7 | 0.361 | 0.097 |
 
-Confidence scores are moderate across all methods, with only 3–4% of structural polygons and less than 1% of vegetation polygons exceeding 0.75. This is expected given the combination of a 21-day interval, 10 m spatial resolution, and RGB-only data (no near-infrared or SWIR bands). The 2x Otsu threshold further contributes to lower average confidence: by requiring a stronger change signal to enter the binary mask, many pixels near the threshold boundary are retained with moderate confidence rather than high. These values should not be interpreted as low detection quality — they reflect the conservative sensitivity setting and the inherent spectral limitations of 3-band visible data.
+Confidence scores are moderate across all methods, with only 3–4% of structural polygons and less than 1% of vegetation polygons exceeding 0.75. This is expected given the combination of a 21-day interval, 10 m spatial resolution, and RGB-only data (no near-infrared or SWIR bands). The confidence metric is derived from the normalised change intensity at each polygon, and with only three visible bands available, even genuine changes produce moderate rather than high intensity values. These scores should not be interpreted as low detection quality — they reflect the inherent spectral limitations of 3-band visible data without NIR or SWIR channels.
 
 ### Spatial patterns
 
-The two structural methods (Difference and MAD) show moderate spatial agreement with a Jaccard index of **0.39**, confirming that both independently detect similar regions of change. These detections cluster around the mining operation footprint, where ground clearing, new access roads, and excavation produce strong broadband spectral shifts. MAD detects fewer but higher-confidence polygons with sharper boundaries, consistent with its statistical filtering of correlated (no-change) variance. Raising the binarisation threshold further increases the agreement between the two methods, as the weakest detections (where they diverge) are progressively eliminated.
+The two structural methods (Difference and MAD) show moderate spatial agreement with a Jaccard index of **0.39**, confirming that both independently detect similar regions of change. These detections cluster around the mining operation footprint, where ground clearing, new access roads, and excavation produce strong broadband spectral shifts. MAD detects fewer but higher-confidence polygons with sharper boundaries, consistent with its statistical filtering of correlated (no-change) variance. Raising the binarisation threshold above the Otsu value increases the agreement between the two methods, as the weakest detections (where they diverge) are progressively eliminated.
 
 The Green-Red Index detects a much larger area of change (58.7 km²) spread broadly across the scene, primarily in vegetated zones away from the mine. Its spatial overlap with the structural methods is near-zero (Jaccard = **0.07** against the combined structural union), confirming that the vegetation signal and the structural signal are spatially independent — these methods are capturing fundamentally different types of change.
 
@@ -59,7 +59,7 @@ The Green-Red Index detects widespread vegetation change across the broader land
 
 ### Noise and artifacts
 
-At the 2x Otsu threshold, most spurious detections have been suppressed, but some residual artifacts may persist:
+The Otsu threshold combined with morphological cleaning (step 2b) suppresses most spurious detections, but some residual artifacts may persist:
 
 - **Atmospheric and illumination differences** — slight differences in sun angle, haze, or cloud shadow between the two dates can produce apparent spectral shifts in stable areas. MAD is partially invariant to these effects; the Difference method is not.
 - **Registration misalignment at sharp edges** — sub-pixel co-registration errors at high-contrast boundaries (e.g. water/land, shadow edges) can appear as narrow linear change features. The morphological cleaning in step 2b removes most of these, but some may persist at the edges of large structures.
